@@ -1,0 +1,43 @@
+name: verify
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  equivalence-and-tamper:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 依赖
+        run: sudo apt-get update && sudo apt-get install -y binutils
+
+      - name: 功能等价对拍
+        run: bash tests/run_equiv.sh
+
+      - name: 篡改检测
+        run: bash tests/tamper_test.sh
+
+      - name: 校验器常量复算
+        run: python3 tests/check_verify_consts.py
+
+  build:
+    runs-on: ubuntu-latest
+    needs: equivalence-and-tamper
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 aarch64 交叉工具链
+        run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu
+
+      - name: 构建
+        run: bash build/build_android.sh
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanctum-arm64
+          path: build/out/sanctum-arm64
